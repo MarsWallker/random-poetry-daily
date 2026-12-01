@@ -1,0 +1,90 @@
+package com.example.poetry_daily.data
+
+import android.content.Context
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONObject
+import java.security.SecureRandom
+import java.security.cert.X509Certificate
+import java.time.LocalDate
+import javax.net.ssl.SSLContext
+import javax.net.ssl.TrustManager
+import javax.net.ssl.X509TrustManager
+
+class PoemRepository(private val context: Context) {
+
+    // Trust-all SSL — ukrlib.com.ua uses a legacy cert configuration
+    private val client: OkHttpClient by lazy {
+        val trustAll = arrayOf<TrustManager>(object : X509TrustManager {
+            override fun checkClientTrusted(chain: Array<X509Certificate>, authType: String) {}
+            override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String) {}
+            override fun getAcceptedIssuers(): Array<X509Certificate> = arrayOf()
+        })
+        val ssl = SSLContext.getInstance("TLS").apply { init(null, trustAll, SecureRandom()) }
+        OkHttpClient.Builder()
+            .sslSocketFactory(ssl.socketFactory, trustAll[0] as X509TrustManager)
+            .hostnameVerifier { _, _ -> true }
+            .build()
+    }
+
+    suspend fun loadPoems(): List<PoemEntry> = withContext(Dispatchers.IO) {
+        val json = context.assets.open("poems_index.json").bufferedReader().readText()
+        val works = JSONObject(json).getJSONArray("works")
+        (0 until works.length())
+            .map { works.getJSONObject(it) }
+            .filter { it.optBoolean("isPoem", false) }
+            .map {
+                PoemEntry(
+                    tid = it.getInt("tid"),
+                    url = it.getString("url"),
+                    title = it.getString("title"),
+                    author = it.getString("author"),
+                    wordCount = it.getInt("wordCount"),
+                )
+            }
+    }
+
+    fun selectToday(poems: List<PoemEntry>): PoemEntry {
+        val seed = LocalDate.now().toString().hashCode().toLong()
+        val index = ((seed % poems.size) + poems.size) % poems.size
+        return poems[index.toInt()]
+    }
+
+    suspend fun fetchBody(url: String): String = withContext(Dispatchers.IO) {
+        val request = Request.Builder()
+            .url(url)
+            .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:120.0) Gecko/20100101 Firefox/120.0")
+            .header("Accept-Language", "uk-UA,uk;q=0.9")
+            .build()
+        val bytes = client.newCall(request).execute().use { it.body?.bytes() ?: error("Empty response") }
+        val preview = bytes.take(500).toByteArray().toString(Charsets.ISO_8859_1)
+        val encoding = if (preview.contains("charset=utf-8", ignoreCase = true)) "UTF-8" else "windows-1251"
+        parsePoem(bytes.toString(charset(encoding)))
+    }
+
+    private fun parsePoem(html: String): String {
+        val start = html.indexOf("<article")
+        val end = html.indexOf("</article>", start)
+        if (start == -1 || end == -1) error("Could not find article content")
+
+        return html.substring(start, end)
+            .replace(Regex("<script[^>]*>[\\s\\S]*?</script>", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("<style[^>]*>[\\s\\S]*?</style>", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("<br\\s*/?>", RegexOption.IGNORE_CASE), "\n")
+            .replace(Regex("</p>", RegexOption.IGNORE_CASE), "\n")
+            .replace(Regex("<[^>]+>"), "")
+            .replace("&nbsp;", " ")
+            .replace("&amp;", "&")
+            .replace("&lt;", "<")
+            .replace("&gt;", ">")
+            .replace("&quot;", "\"")
+            .replace("&#39;", "'")
+            .lines()
+            .map { it.trim() }
+            .joinToString("\n")
+            .replace(Regex("\n{3,}"), "\n\n")
+            .trim()
+    }
+}

@@ -1,0 +1,24 @@
+*.iml
+.gradle
+/local.properties
+/.idea/caches
+/.idea/libraries
+/.idea/modules.xml
+/.idea/workspace.xml
+/.idea/navEditor.xml
+/.idea/assetWizardSettings.xml
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+
+# Crawl artifacts — only assets/poems_index.json is needed
+scripts/crawl_progress.json
+scripts/crawl.log
+scripts/dump_627.html
+scripts/poems_index.json
+
+# Claude Code settings
+.claude/
