@@ -53,15 +53,33 @@ class PoemRepository(private val context: Context) {
     }
 
     suspend fun fetchBody(url: String): String = withContext(Dispatchers.IO) {
+        parsePoem(fetchHtml(url) ?: error("Empty response for $url"))
+    }
+
+    suspend fun fetchAuthorId(poemUrl: String): Int? = withContext(Dispatchers.IO) {
+        val html = fetchHtml(poemUrl) ?: return@withContext null
+        Regex("""/books/author\.php\?id=(\d+)""").find(html)?.groupValues?.get(1)?.toIntOrNull()
+    }
+
+    suspend fun fetchAuthorBio(authorId: Int): String = withContext(Dispatchers.IO) {
+        val html = fetchHtml("https://www.ukrlib.com.ua/books/author.php?id=$authorId")
+            ?: return@withContext ""
+        parseAuthorBio(html)
+    }
+
+    private suspend fun fetchHtml(url: String): String? = withContext(Dispatchers.IO) {
         val request = Request.Builder()
             .url(url)
             .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:120.0) Gecko/20100101 Firefox/120.0")
             .header("Accept-Language", "uk-UA,uk;q=0.9")
             .build()
-        val bytes = client.newCall(request).execute().use { it.body?.bytes() ?: error("Empty response") }
+        val bytes = try {
+            client.newCall(request).execute().use { it.body?.bytes() }
+        } catch (e: Exception) { null } ?: return@withContext null
+
         val preview = bytes.take(500).toByteArray().toString(Charsets.ISO_8859_1)
         val encoding = if (preview.contains("charset=utf-8", ignoreCase = true)) "UTF-8" else "windows-1251"
-        parsePoem(bytes.toString(charset(encoding)))
+        bytes.toString(charset(encoding))
     }
 
     private fun parsePoem(html: String): String {
@@ -75,16 +93,31 @@ class PoemRepository(private val context: Context) {
             .replace(Regex("<br\\s*/?>", RegexOption.IGNORE_CASE), "\n")
             .replace(Regex("</p>", RegexOption.IGNORE_CASE), "\n")
             .replace(Regex("<[^>]+>"), "")
-            .replace("&nbsp;", " ")
-            .replace("&amp;", "&")
-            .replace("&lt;", "<")
-            .replace("&gt;", ">")
-            .replace("&quot;", "\"")
-            .replace("&#39;", "'")
-            .lines()
-            .map { it.trim() }
-            .joinToString("\n")
+            .replace("&nbsp;", " ").replace("&amp;", "&")
+            .replace("&lt;", "<").replace("&gt;", ">")
+            .replace("&quot;", "\"").replace("&#39;", "'")
+            .lines().map { it.trim() }.joinToString("\n")
             .replace(Regex("\n{3,}"), "\n\n")
             .trim()
+    }
+
+    private fun parseAuthorBio(html: String): String {
+        // Try og:description meta tag first (usually a clean one-liner bio)
+        val ogDesc = Regex("""<meta[^>]*property="og:description"[^>]*content="([^"]{20,})"""")
+            .find(html)?.groupValues?.get(1)?.trim()
+        if (!ogDesc.isNullOrBlank()) return ogDesc
+
+        // Fall back to first substantial paragraph inside the article
+        val start = html.indexOf("<article")
+        val end = html.indexOf("</article>", start)
+        if (start == -1 || end == -1) return ""
+
+        return html.substring(start, end)
+            .replace(Regex("<script[^>]*>[\\s\\S]*?</script>", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("<[^>]+>"), " ")
+            .replace("&nbsp;", " ").replace("&amp;", "&")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+            .take(600)
     }
 }

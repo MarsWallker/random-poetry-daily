@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
@@ -48,12 +49,22 @@ fun PoemScreen(vm: PoemViewModel = viewModel()) {
     val state by vm.state.collectAsState()
     val prefs by vm.prefs.collectAsState()
     val tab by vm.tab.collectAsState()
+    val authors by vm.authors.collectAsState()
+    val selectedAuthor by vm.selectedAuthor.collectAsState()
+    val authorBio by vm.authorBio.collectAsState()
     var showSettings by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = {},
+                navigationIcon = {
+                    if (tab == AppTab.AUTHORS && selectedAuthor != null) {
+                        IconButton(onClick = vm::closeAuthor) {
+                            Icon(Icons.Default.ArrowBack, contentDescription = "Назад")
+                        }
+                    }
+                },
                 actions = {
                     if (tab != AppTab.AUTHORS) {
                         IconButton(onClick = { showSettings = true }) {
@@ -88,7 +99,16 @@ fun PoemScreen(vm: PoemViewModel = viewModel()) {
         },
     ) { innerPadding ->
         when (tab) {
-            AppTab.AUTHORS -> AuthorsPlaceholder(Modifier.padding(innerPadding))
+            AppTab.AUTHORS -> AuthorsScreen(
+                authors = authors,
+                selectedAuthor = selectedAuthor,
+                authorBio = authorBio,
+                onSelectAuthor = vm::selectAuthor,
+                onOpenPoem = { poem ->
+                    vm.showPoem(poem)
+                },
+                modifier = Modifier.padding(innerPadding),
+            )
             else -> PoemContent(
                 state = state,
                 fontSize = prefs.fontSize,
@@ -134,10 +154,7 @@ private fun PoemContent(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
             ) {
                 Spacer(Modifier.height(8.dp))
-                Text(
-                    text = state.entry.title,
-                    style = MaterialTheme.typography.headlineSmall,
-                )
+                Text(text = state.entry.title, style = MaterialTheme.typography.headlineSmall)
                 Spacer(Modifier.height(4.dp))
                 Text(
                     text = state.entry.author,
@@ -153,15 +170,5 @@ private fun PoemContent(
                 Spacer(Modifier.height(24.dp))
             }
         }
-    }
-}
-
-@Composable
-private fun AuthorsPlaceholder(modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text("Незабаром…", style = MaterialTheme.typography.bodyLarge)
     }
 }
