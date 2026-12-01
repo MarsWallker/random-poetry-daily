@@ -82,6 +82,22 @@ class PoemViewModel(application: Application) : AndroidViewModel(application) {
         _selectedAuthor.value = null
     }
 
+    fun showAuthorByName(name: String) {
+        _tab.value = AppTab.AUTHORS
+        viewModelScope.launch {
+            val list = cachedAuthors ?: run {
+                val poems = getPoems()
+                poems.groupBy { it.author }
+                    .map { (n, ps) -> AuthorSummary(n, ps.sortedBy { it.title }) }
+                    .sortedBy { it.name }
+                    .also { cachedAuthors = it }
+            }
+            _authors.value = list
+            val author = list.find { it.name == name } ?: return@launch
+            selectAuthor(author)
+        }
+    }
+
     fun showPoem(entry: PoemEntry) {
         _tab.value = AppTab.TODAY
         viewModelScope.launch {

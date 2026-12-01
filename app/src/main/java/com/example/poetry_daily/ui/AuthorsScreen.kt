@@ -18,7 +18,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
 import com.example.poetry_daily.data.AuthorBioState
 import com.example.poetry_daily.data.AuthorSummary
@@ -132,18 +131,12 @@ private fun AuthorDetailScreen(
 
 @Composable
 private fun PoemRow(poem: PoemEntry, onClick: () -> Unit) {
-    Column(
+    Text(
+        text = poem.title,
+        style = MaterialTheme.typography.bodyLarge,
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
             .padding(horizontal = 24.dp, vertical = 12.dp),
-    ) {
-        Text(text = poem.title, style = MaterialTheme.typography.bodyLarge)
-        Text(
-            text = "${poem.wordCount} слів",
-            style = MaterialTheme.typography.bodySmall,
-            fontStyle = FontStyle.Italic,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
+    )
 }

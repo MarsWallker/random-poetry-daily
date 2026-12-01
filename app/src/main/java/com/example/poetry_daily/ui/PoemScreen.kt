@@ -1,5 +1,6 @@
 package com.example.poetry_daily.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -113,6 +114,7 @@ fun PoemScreen(vm: PoemViewModel = viewModel()) {
                 state = state,
                 fontSize = prefs.fontSize,
                 onRetry = vm::retry,
+                onAuthorClick = vm::showAuthorByName,
                 modifier = Modifier.padding(innerPadding),
             )
         }
@@ -133,6 +135,7 @@ private fun PoemContent(
     state: UiState,
     fontSize: Int,
     onRetry: () -> Unit,
+    onAuthorClick: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(
@@ -160,7 +163,8 @@ private fun PoemContent(
                     text = state.entry.author,
                     style = MaterialTheme.typography.bodyMedium,
                     fontStyle = FontStyle.Italic,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.clickable { onAuthorClick(state.entry.author) },
                 )
                 Spacer(Modifier.height(24.dp))
                 Text(
