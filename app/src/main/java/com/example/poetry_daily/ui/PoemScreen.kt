@@ -9,6 +9,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -16,6 +19,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -33,6 +38,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.poetry_daily.AppTab
 import com.example.poetry_daily.PoemViewModel
 import com.example.poetry_daily.UiState
 
@@ -41,6 +47,7 @@ import com.example.poetry_daily.UiState
 fun PoemScreen(vm: PoemViewModel = viewModel()) {
     val state by vm.state.collectAsState()
     val prefs by vm.prefs.collectAsState()
+    val tab by vm.tab.collectAsState()
     var showSettings by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -48,51 +55,46 @@ fun PoemScreen(vm: PoemViewModel = viewModel()) {
             TopAppBar(
                 title = {},
                 actions = {
-                    IconButton(onClick = { showSettings = true }) {
-                        Icon(Icons.Default.Settings, contentDescription = "Налаштування")
+                    if (tab != AppTab.AUTHORS) {
+                        IconButton(onClick = { showSettings = true }) {
+                            Icon(Icons.Default.Settings, contentDescription = "Налаштування")
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
             )
         },
-    ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .padding(horizontal = 24.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            when (val s = state) {
-                is UiState.Loading -> CircularProgressIndicator()
-
-                is UiState.Error -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(s.message, style = MaterialTheme.typography.bodyMedium)
-                    Spacer(Modifier.height(16.dp))
-                    Button(onClick = vm::retry) { Text("Повторити") }
-                }
-
-                is UiState.Success -> Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
-                ) {
-                    Text(
-                        text = s.entry.title,
-                        style = MaterialTheme.typography.headlineSmall,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = s.entry.author,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontStyle = FontStyle.Italic,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(24.dp))
-                    Text(
-                        text = s.body,
-                        style = MaterialTheme.typography.bodyLarge.copy(fontSize = prefs.fontSize.sp),
-                    )
-                }
+        bottomBar = {
+            NavigationBar {
+                NavigationBarItem(
+                    selected = tab == AppTab.TODAY,
+                    onClick = vm::showToday,
+                    icon = { Icon(Icons.Default.Home, contentDescription = null) },
+                    label = { Text("Сьогодні") },
+                )
+                NavigationBarItem(
+                    selected = tab == AppTab.RANDOM,
+                    onClick = vm::showRandom,
+                    icon = { Icon(Icons.Default.Refresh, contentDescription = null) },
+                    label = { Text("Випадкова") },
+                )
+                NavigationBarItem(
+                    selected = tab == AppTab.AUTHORS,
+                    onClick = vm::showAuthors,
+                    icon = { Icon(Icons.Default.Person, contentDescription = null) },
+                    label = { Text("Автори") },
+                )
             }
+        },
+    ) { innerPadding ->
+        when (tab) {
+            AppTab.AUTHORS -> AuthorsPlaceholder(Modifier.padding(innerPadding))
+            else -> PoemContent(
+                state = state,
+                fontSize = prefs.fontSize,
+                onRetry = vm::retry,
+                modifier = Modifier.padding(innerPadding),
+            )
         }
     }
 
@@ -103,5 +105,63 @@ fun PoemScreen(vm: PoemViewModel = viewModel()) {
             onTheme = { vm.setTheme(it) },
             onDismiss = { showSettings = false },
         )
+    }
+}
+
+@Composable
+private fun PoemContent(
+    state: UiState,
+    fontSize: Int,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(horizontal = 24.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        when (state) {
+            is UiState.Loading -> CircularProgressIndicator()
+
+            is UiState.Error -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(state.message, style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.height(16.dp))
+                Button(onClick = onRetry) { Text("Повторити") }
+            }
+
+            is UiState.Success -> Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+            ) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = state.entry.title,
+                    style = MaterialTheme.typography.headlineSmall,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = state.entry.author,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontStyle = FontStyle.Italic,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(24.dp))
+                Text(
+                    text = state.body,
+                    style = MaterialTheme.typography.bodyLarge.copy(fontSize = fontSize.sp),
+                )
+                Spacer(Modifier.height(24.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun AuthorsPlaceholder(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text("Незабаром…", style = MaterialTheme.typography.bodyLarge)
     }
 }
