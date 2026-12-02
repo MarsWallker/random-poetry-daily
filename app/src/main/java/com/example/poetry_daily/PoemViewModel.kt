@@ -5,15 +5,19 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.poetry_daily.data.AuthorBioState
 import com.example.poetry_daily.data.AuthorSummary
+import com.example.poetry_daily.data.AuthorYears
+import com.example.poetry_daily.data.FilterState
 import com.example.poetry_daily.data.PoemEntry
 import com.example.poetry_daily.data.PoemRepository
 import com.example.poetry_daily.data.PreferencesRepository
 import com.example.poetry_daily.data.UserPrefs
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 enum class AppTab { TODAY, RANDOM, AUTHORS }
 
@@ -30,6 +34,8 @@ class PoemViewModel(application: Application) : AndroidViewModel(application) {
 
     private var cachedPoems: List<PoemEntry>? = null
     private var cachedAuthors: List<AuthorSummary>? = null
+    var authorYears: Map<String, AuthorYears> = emptyMap()
+        private set
 
     private val _state = MutableStateFlow<UiState>(UiState.Loading)
     val state: StateFlow<UiState> = _state
@@ -37,16 +43,20 @@ class PoemViewModel(application: Application) : AndroidViewModel(application) {
     private val _tab = MutableStateFlow(AppTab.TODAY)
     val tab: StateFlow<AppTab> = _tab
 
-    // Authors list (null = not yet loaded)
     private val _authors = MutableStateFlow<List<AuthorSummary>?>(null)
     val authors: StateFlow<List<AuthorSummary>?> = _authors
 
-    // Currently open author detail
     private val _selectedAuthor = MutableStateFlow<AuthorSummary?>(null)
     val selectedAuthor: StateFlow<AuthorSummary?> = _selectedAuthor
 
     private val _authorBio = MutableStateFlow<AuthorBioState>(AuthorBioState.Loading)
     val authorBio: StateFlow<AuthorBioState> = _authorBio
+
+    private val _filterState = MutableStateFlow(FilterState())
+    val filterState: StateFlow<FilterState> = _filterState
+
+    private val _allAuthorNames = MutableStateFlow<List<String>>(emptyList())
+    val allAuthorNames: StateFlow<List<String>> = _allAuthorNames
 
     val prefs: StateFlow<UserPrefs> = prefsRepo.prefs.stateIn(
         scope = viewModelScope,
@@ -54,7 +64,12 @@ class PoemViewModel(application: Application) : AndroidViewModel(application) {
         initialValue = UserPrefs(),
     )
 
-    init { loadToday() }
+    init {
+        loadToday()
+        viewModelScope.launch(Dispatchers.IO) {
+            authorYears = repository.loadAuthorYears()
+        }
+    }
 
     fun showToday() {
         if (_tab.value == AppTab.TODAY) return
@@ -111,6 +126,20 @@ class PoemViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun updateFilter(state: FilterState) {
+        _filterState.value = state
+    }
+
+    fun ensureAuthorNamesLoaded() {
+        if (_allAuthorNames.value.isNotEmpty()) return
+        viewModelScope.launch {
+            val poems = getPoems()
+            _allAuthorNames.value = withContext(Dispatchers.Default) {
+                poems.map { it.author }.distinct().sorted()
+            }
+        }
+    }
+
     fun retry() = when (_tab.value) {
         AppTab.RANDOM -> loadRandom()
         else -> loadToday()
@@ -141,7 +170,21 @@ class PoemViewModel(application: Application) : AndroidViewModel(application) {
             _state.value = UiState.Loading
             try {
                 val poems = getPoems()
-                val entry = poems.random()
+                val filter = _filterState.value
+                val eligible = withContext(Dispatchers.Default) {
+                    poems.filter { poem ->
+                        val authorOk = filter.excludedAuthors.isEmpty() ||
+                                poem.author !in filter.excludedAuthors
+                        val yearOk = if (!filter.yearFilterEnabled) true else {
+                            val years = authorYears[poem.author]
+                            years?.born != null &&
+                                    years.born >= filter.birthYearMin &&
+                                    years.born <= filter.birthYearMax
+                        }
+                        authorOk && yearOk
+                    }
+                }
+                val entry = (if (eligible.isNotEmpty()) eligible else poems).random()
                 val body = repository.fetchBody(entry.url)
                 _state.value = UiState.Success(entry, body)
             } catch (e: Exception) {

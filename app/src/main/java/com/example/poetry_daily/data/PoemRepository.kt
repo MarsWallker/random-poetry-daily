@@ -52,6 +52,18 @@ class PoemRepository(private val context: Context) {
         return poems[index.toInt()]
     }
 
+    fun loadAuthorYears(): Map<String, AuthorYears> {
+        val json = context.assets.open("author_years.json").bufferedReader().readText()
+        val obj = JSONObject(json)
+        return obj.keys().asSequence().associate { name ->
+            val entry = obj.getJSONObject(name)
+            name to AuthorYears(
+                born = if (entry.isNull("born")) null else entry.getInt("born"),
+                died = if (entry.isNull("died")) null else entry.getInt("died"),
+            )
+        }
+    }
+
     suspend fun fetchBody(url: String): String = withContext(Dispatchers.IO) {
         parsePoem(fetchHtml(url) ?: error("Empty response for $url"))
     }

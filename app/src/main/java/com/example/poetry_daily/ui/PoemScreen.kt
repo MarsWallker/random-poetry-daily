@@ -2,6 +2,7 @@ package com.example.poetry_daily.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,6 +12,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
+import com.example.poetry_daily.R
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
@@ -53,7 +57,10 @@ fun PoemScreen(vm: PoemViewModel = viewModel()) {
     val authors by vm.authors.collectAsState()
     val selectedAuthor by vm.selectedAuthor.collectAsState()
     val authorBio by vm.authorBio.collectAsState()
+    val filterState by vm.filterState.collectAsState()
+    val allAuthorNames by vm.allAuthorNames.collectAsState()
     var showSettings by remember { mutableStateOf(false) }
+    var showFilter by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -67,6 +74,19 @@ fun PoemScreen(vm: PoemViewModel = viewModel()) {
                     }
                 },
                 actions = {
+                    if (tab == AppTab.RANDOM) {
+                        IconButton(onClick = {
+                            vm.ensureAuthorNamesLoaded()
+                            showFilter = true
+                        }) {
+                            Icon(
+                                imageVector = ImageVector.vectorResource(R.drawable.ic_filter),
+                                contentDescription = "Фільтр",
+                                tint = if (filterState.isActive) MaterialTheme.colorScheme.primary
+                                       else MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
                     if (tab != AppTab.AUTHORS) {
                         IconButton(onClick = { showSettings = true }) {
                             Icon(Icons.Default.Settings, contentDescription = "Налаштування")
@@ -118,6 +138,16 @@ fun PoemScreen(vm: PoemViewModel = viewModel()) {
                 modifier = Modifier.padding(innerPadding),
             )
         }
+    }
+
+    if (showFilter) {
+        FilterBottomSheet(
+            filterState = filterState,
+            allAuthorNames = allAuthorNames,
+            authorYears = vm.authorYears,
+            onApply = vm::updateFilter,
+            onDismiss = { showFilter = false },
+        )
     }
 
     if (showSettings) {
