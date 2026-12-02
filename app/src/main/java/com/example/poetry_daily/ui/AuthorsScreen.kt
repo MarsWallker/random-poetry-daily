@@ -14,13 +14,16 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.poetry_daily.data.AuthorBioState
 import com.example.poetry_daily.data.AuthorSummary
+import com.example.poetry_daily.data.AuthorYears
 import com.example.poetry_daily.data.PoemEntry
 
 @Composable
@@ -30,6 +33,12 @@ fun AuthorsScreen(
     authorBio: AuthorBioState,
     onSelectAuthor: (AuthorSummary) -> Unit,
     onOpenPoem: (PoemEntry) -> Unit,
+    searchQuery: String,
+    onSearchQueryChange: (String) -> Unit,
+    showSearch: Boolean,
+    yearFilterEnabled: Boolean,
+    yearRange: Pair<Int, Int>,
+    authorYears: Map<String, AuthorYears>,
     modifier: Modifier = Modifier,
 ) {
     if (selectedAuthor != null) {
@@ -43,6 +52,12 @@ fun AuthorsScreen(
         AuthorListScreen(
             authors = authors,
             onSelectAuthor = onSelectAuthor,
+            searchQuery = searchQuery,
+            onSearchQueryChange = onSearchQueryChange,
+            showSearch = showSearch,
+            yearFilterEnabled = yearFilterEnabled,
+            yearRange = yearRange,
+            authorYears = authorYears,
             modifier = modifier,
         )
     }
@@ -52,6 +67,12 @@ fun AuthorsScreen(
 private fun AuthorListScreen(
     authors: List<AuthorSummary>?,
     onSelectAuthor: (AuthorSummary) -> Unit,
+    searchQuery: String,
+    onSearchQueryChange: (String) -> Unit,
+    showSearch: Boolean,
+    yearFilterEnabled: Boolean,
+    yearRange: Pair<Int, Int>,
+    authorYears: Map<String, AuthorYears>,
     modifier: Modifier = Modifier,
 ) {
     if (authors == null) {
@@ -61,10 +82,51 @@ private fun AuthorListScreen(
         return
     }
 
+    val displayed = remember(authors, searchQuery, yearFilterEnabled, yearRange) {
+        authors.filter { author ->
+            val matchesSearch = searchQuery.isBlank() ||
+                author.name.contains(searchQuery.trim(), ignoreCase = true)
+            val matchesYear = if (!yearFilterEnabled) true else {
+                val years = authorYears[author.name]
+                years?.born != null && years.born in yearRange.first..yearRange.second
+            }
+            matchesSearch && matchesYear
+        }
+    }
+
     LazyColumn(modifier = modifier.fillMaxSize()) {
-        items(authors, key = { it.name }) { author ->
+        if (showSearch) {
+            item {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = onSearchQueryChange,
+                    placeholder = { Text("Пошук автора…") },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
+        }
+        items(displayed, key = { it.name }) { author ->
             AuthorRow(author = author, onClick = { onSelectAuthor(author) })
             HorizontalDivider()
+        }
+        if (displayed.isEmpty() && authors.isNotEmpty()) {
+            item {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 48.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "Нічого не знайдено",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
     }
 }

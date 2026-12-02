@@ -18,6 +18,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.text.Collator
+import java.util.Locale
 
 enum class AppTab { TODAY, RANDOM, AUTHORS }
 
@@ -58,6 +60,15 @@ class PoemViewModel(application: Application) : AndroidViewModel(application) {
     private val _allAuthorNames = MutableStateFlow<List<String>>(emptyList())
     val allAuthorNames: StateFlow<List<String>> = _allAuthorNames
 
+    private val _authorSearchQuery = MutableStateFlow("")
+    val authorSearchQuery: StateFlow<String> = _authorSearchQuery
+
+    private val _authorYearFilterEnabled = MutableStateFlow(false)
+    val authorYearFilterEnabled: StateFlow<Boolean> = _authorYearFilterEnabled
+
+    private val _authorYearRange = MutableStateFlow(1621 to 1987)
+    val authorYearRange: StateFlow<Pair<Int, Int>> = _authorYearRange
+
     val prefs: StateFlow<UserPrefs> = prefsRepo.prefs.stateIn(
         scope = viewModelScope,
         started = SharingStarted.Eagerly,
@@ -87,6 +98,12 @@ class PoemViewModel(application: Application) : AndroidViewModel(application) {
         if (_authors.value == null) loadAuthorList()
     }
 
+    companion object {
+        private val ukCollator: Collator get() = Collator.getInstance(Locale("uk"))
+        fun isValidAuthorName(name: String): Boolean =
+            name.firstOrNull()?.let { it.isLetter() && it.isUpperCase() } == true
+    }
+
     fun selectAuthor(author: AuthorSummary) {
         _selectedAuthor.value = author
         _authorBio.value = AuthorBioState.Loading
@@ -100,13 +117,7 @@ class PoemViewModel(application: Application) : AndroidViewModel(application) {
     fun showAuthorByName(name: String) {
         _tab.value = AppTab.AUTHORS
         viewModelScope.launch {
-            val list = cachedAuthors ?: run {
-                val poems = getPoems()
-                poems.groupBy { it.author }
-                    .map { (n, ps) -> AuthorSummary(n, ps.sortedBy { it.title }) }
-                    .sortedBy { it.name }
-                    .also { cachedAuthors = it }
-            }
+            val list = ensureAuthorListCached()
             _authors.value = list
             val author = list.find { it.name == name } ?: return@launch
             selectAuthor(author)
@@ -130,12 +141,25 @@ class PoemViewModel(application: Application) : AndroidViewModel(application) {
         _filterState.value = state
     }
 
+    fun setAuthorSearch(query: String) {
+        _authorSearchQuery.value = query
+    }
+
+    fun applyAuthorYearFilter(enabled: Boolean, min: Int, max: Int) {
+        _authorYearFilterEnabled.value = enabled
+        _authorYearRange.value = min to max
+    }
+
     fun ensureAuthorNamesLoaded() {
         if (_allAuthorNames.value.isNotEmpty()) return
         viewModelScope.launch {
             val poems = getPoems()
             _allAuthorNames.value = withContext(Dispatchers.Default) {
-                poems.map { it.author }.distinct().sorted()
+                val collator = Collator.getInstance(Locale("uk"))
+                poems.map { it.author }
+                    .distinct()
+                    .filter { name -> name.firstOrNull()?.let { it.isLetter() && it.isUpperCase() } == true }
+                    .sortedWith { a, b -> collator.compare(a, b) }
             }
         }
     }
@@ -193,15 +217,22 @@ class PoemViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private suspend fun ensureAuthorListCached(): List<AuthorSummary> =
+        cachedAuthors ?: run {
+            val poems = getPoems()
+            val collator = ukCollator
+            poems.groupBy { it.author }
+                .filter { (name, _) -> isValidAuthorName(name) }
+                .map { (name, authorPoems) ->
+                    AuthorSummary(name, authorPoems.sortedWith { a, b -> collator.compare(a.title, b.title) })
+                }
+                .sortedWith { a, b -> collator.compare(a.name, b.name) }
+                .also { cachedAuthors = it }
+        }
+
     private fun loadAuthorList() {
         viewModelScope.launch {
-            val poems = getPoems()
-            val list = cachedAuthors ?: poems
-                .groupBy { it.author }
-                .map { (name, authorPoems) -> AuthorSummary(name, authorPoems.sortedBy { it.title }) }
-                .sortedBy { it.name }
-                .also { cachedAuthors = it }
-            _authors.value = list
+            _authors.value = ensureAuthorListCached()
         }
     }
 

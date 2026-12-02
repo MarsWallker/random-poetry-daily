@@ -1,5 +1,6 @@
 package com.example.poetry_daily.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,6 +19,7 @@ import com.example.poetry_daily.R
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -59,8 +61,24 @@ fun PoemScreen(vm: PoemViewModel = viewModel()) {
     val authorBio by vm.authorBio.collectAsState()
     val filterState by vm.filterState.collectAsState()
     val allAuthorNames by vm.allAuthorNames.collectAsState()
+    val authorSearchQuery by vm.authorSearchQuery.collectAsState()
+    val authorYearFilterEnabled by vm.authorYearFilterEnabled.collectAsState()
+    val authorYearRange by vm.authorYearRange.collectAsState()
+
     var showSettings by remember { mutableStateOf(false) }
     var showFilter by remember { mutableStateOf(false) }
+    var showAuthorSearch by remember { mutableStateOf(false) }
+    var showAuthorYearFilter by remember { mutableStateOf(false) }
+
+    val authorFilterActive = authorYearFilterEnabled
+
+    BackHandler(enabled = tab != AppTab.TODAY) {
+        if (tab == AppTab.AUTHORS && selectedAuthor != null) {
+            vm.closeAuthor()
+        } else {
+            vm.showToday()
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -83,6 +101,25 @@ fun PoemScreen(vm: PoemViewModel = viewModel()) {
                                 imageVector = ImageVector.vectorResource(R.drawable.ic_filter),
                                 contentDescription = "Фільтр",
                                 tint = if (filterState.isActive) MaterialTheme.colorScheme.primary
+                                       else MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                    if (tab == AppTab.AUTHORS && selectedAuthor == null) {
+                        IconButton(onClick = { showAuthorSearch = !showAuthorSearch }) {
+                            Icon(
+                                Icons.Default.Search,
+                                contentDescription = "Пошук",
+                                tint = if (showAuthorSearch || authorSearchQuery.isNotBlank())
+                                    MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                        IconButton(onClick = { showAuthorYearFilter = true }) {
+                            Icon(
+                                imageVector = ImageVector.vectorResource(R.drawable.ic_filter),
+                                contentDescription = "Фільтр",
+                                tint = if (authorFilterActive) MaterialTheme.colorScheme.primary
                                        else MaterialTheme.colorScheme.onSurface,
                             )
                         }
@@ -128,6 +165,12 @@ fun PoemScreen(vm: PoemViewModel = viewModel()) {
                 onOpenPoem = { poem ->
                     vm.showPoem(poem)
                 },
+                searchQuery = authorSearchQuery,
+                onSearchQueryChange = vm::setAuthorSearch,
+                showSearch = showAuthorSearch,
+                yearFilterEnabled = authorYearFilterEnabled,
+                yearRange = authorYearRange,
+                authorYears = vm.authorYears,
                 modifier = Modifier.padding(innerPadding),
             )
             else -> PoemContent(
@@ -147,6 +190,16 @@ fun PoemScreen(vm: PoemViewModel = viewModel()) {
             authorYears = vm.authorYears,
             onApply = vm::updateFilter,
             onDismiss = { showFilter = false },
+        )
+    }
+
+    if (showAuthorYearFilter) {
+        AuthorYearFilterSheet(
+            enabled = authorYearFilterEnabled,
+            yearMin = authorYearRange.first,
+            yearMax = authorYearRange.second,
+            onApply = vm::applyAuthorYearFilter,
+            onDismiss = { showAuthorYearFilter = false },
         )
     }
 
