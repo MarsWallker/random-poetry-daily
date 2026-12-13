@@ -1,0 +1,20 @@
+# Hide Android/Gradle files so Railpack detects Node.js instead
+gradlew
+gradlew.bat
+build.gradle.kts
+settings.gradle.kts
+gradle/
+app/build.gradle.kts
+app/build/
+app/src/main/java/
+app/src/main/res/
+app/src/test/
+app/src/androidTest/
+
+# Not needed in the container
+releases/
+scripts/
+.idea/
+*.iml
+local.properties
+nixpacks.toml
