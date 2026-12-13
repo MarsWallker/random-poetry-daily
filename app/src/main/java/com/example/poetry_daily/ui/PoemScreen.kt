@@ -64,7 +64,6 @@ fun PoemScreen(vm: PoemViewModel = viewModel()) {
     val favoriteEntries by vm.favoriteEntries.collectAsState()
     val authors by vm.authors.collectAsState()
     val selectedAuthor by vm.selectedAuthor.collectAsState()
-    val authorBio by vm.authorBio.collectAsState()
     val filterState by vm.filterState.collectAsState()
     val allAuthorNames by vm.allAuthorNames.collectAsState()
     val authorSearchQuery by vm.authorSearchQuery.collectAsState()
@@ -173,7 +172,6 @@ fun PoemScreen(vm: PoemViewModel = viewModel()) {
             AppTab.AUTHORS -> AuthorsScreen(
                 authors = authors,
                 selectedAuthor = selectedAuthor,
-                authorBio = authorBio,
                 onSelectAuthor = vm::selectAuthor,
                 onOpenPoem = { poem ->
                     vm.showPoem(poem)

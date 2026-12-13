@@ -77,17 +77,6 @@ class PoemRepository(private val context: Context) {
         parsePoem(fetchHtml(url) ?: error("Empty response for $url"))
     }
 
-    suspend fun fetchAuthorId(poemUrl: String): Int? = withContext(Dispatchers.IO) {
-        val html = fetchHtml(poemUrl) ?: return@withContext null
-        Regex("""/books/author\.php\?id=(\d+)""").find(html)?.groupValues?.get(1)?.toIntOrNull()
-    }
-
-    suspend fun fetchAuthorBio(authorId: Int): String = withContext(Dispatchers.IO) {
-        val html = fetchHtml("https://www.ukrlib.com.ua/books/author.php?id=$authorId")
-            ?: return@withContext ""
-        parseAuthorBio(html)
-    }
-
     private suspend fun fetchHtml(url: String): String? = withContext(Dispatchers.IO) {
         val request = Request.Builder()
             .url(url)
@@ -122,23 +111,4 @@ class PoemRepository(private val context: Context) {
             .trim()
     }
 
-    private fun parseAuthorBio(html: String): String {
-        // Try og:description meta tag first (usually a clean one-liner bio)
-        val ogDesc = Regex("""<meta[^>]*property="og:description"[^>]*content="([^"]{20,})"""")
-            .find(html)?.groupValues?.get(1)?.trim()
-        if (!ogDesc.isNullOrBlank()) return ogDesc
-
-        // Fall back to first substantial paragraph inside the article
-        val start = html.indexOf("<article")
-        val end = html.indexOf("</article>", start)
-        if (start == -1 || end == -1) return ""
-
-        return html.substring(start, end)
-            .replace(Regex("<script[^>]*>[\\s\\S]*?</script>", RegexOption.IGNORE_CASE), "")
-            .replace(Regex("<[^>]+>"), " ")
-            .replace("&nbsp;", " ").replace("&amp;", "&")
-            .replace(Regex("\\s+"), " ")
-            .trim()
-            .take(600)
-    }
 }

@@ -3,7 +3,6 @@ package com.example.poetry_daily
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.poetry_daily.data.AuthorBioState
 import com.example.poetry_daily.data.AuthorSummary
 import com.example.poetry_daily.data.AuthorYears
 import com.example.poetry_daily.data.FilterState
@@ -50,9 +49,6 @@ class PoemViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _selectedAuthor = MutableStateFlow<AuthorSummary?>(null)
     val selectedAuthor: StateFlow<AuthorSummary?> = _selectedAuthor
-
-    private val _authorBio = MutableStateFlow<AuthorBioState>(AuthorBioState.Loading)
-    val authorBio: StateFlow<AuthorBioState> = _authorBio
 
     private val _filterState = MutableStateFlow(FilterState())
     val filterState: StateFlow<FilterState> = _filterState
@@ -150,8 +146,6 @@ class PoemViewModel(application: Application) : AndroidViewModel(application) {
 
     fun selectAuthor(author: AuthorSummary) {
         _selectedAuthor.value = author
-        _authorBio.value = AuthorBioState.Loading
-        loadAuthorBio(author)
     }
 
     fun closeAuthor() {
@@ -280,16 +274,4 @@ class PoemViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun loadAuthorBio(author: AuthorSummary) {
-        viewModelScope.launch {
-            try {
-                val sampleUrl = author.poems.first().url
-                val authorId = repository.fetchAuthorId(sampleUrl)
-                val bio = if (authorId != null) repository.fetchAuthorBio(authorId) else ""
-                _authorBio.value = AuthorBioState.Ready(bio)
-            } catch (e: Exception) {
-                _authorBio.value = AuthorBioState.Ready("")
-            }
-        }
-    }
 }

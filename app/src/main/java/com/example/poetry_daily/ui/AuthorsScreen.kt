@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -21,7 +20,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.example.poetry_daily.data.AuthorBioState
 import com.example.poetry_daily.data.AuthorSummary
 import com.example.poetry_daily.data.AuthorYears
 import com.example.poetry_daily.data.PoemEntry
@@ -30,7 +28,6 @@ import com.example.poetry_daily.data.PoemEntry
 fun AuthorsScreen(
     authors: List<AuthorSummary>?,
     selectedAuthor: AuthorSummary?,
-    authorBio: AuthorBioState,
     onSelectAuthor: (AuthorSummary) -> Unit,
     onOpenPoem: (PoemEntry) -> Unit,
     searchQuery: String,
@@ -44,7 +41,6 @@ fun AuthorsScreen(
     if (selectedAuthor != null) {
         AuthorDetailScreen(
             author = selectedAuthor,
-            bioState = authorBio,
             onOpenPoem = onOpenPoem,
             modifier = modifier,
         )
@@ -154,7 +150,6 @@ private fun AuthorRow(author: AuthorSummary, onClick: () -> Unit) {
 @Composable
 private fun AuthorDetailScreen(
     author: AuthorSummary,
-    bioState: AuthorBioState,
     onOpenPoem: (PoemEntry) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -163,17 +158,6 @@ private fun AuthorDetailScreen(
             Column(modifier = Modifier.padding(horizontal = 24.dp)) {
                 Spacer(Modifier.height(8.dp))
                 Text(author.name, style = MaterialTheme.typography.headlineSmall)
-                Spacer(Modifier.height(12.dp))
-                when (bioState) {
-                    is AuthorBioState.Loading -> CircularProgressIndicator()
-                    is AuthorBioState.Ready -> if (bioState.bio.isNotBlank()) {
-                        Text(
-                            text = bioState.bio,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
                 Spacer(Modifier.height(24.dp))
                 Text(
                     text = "Вірші (${author.poems.size})",

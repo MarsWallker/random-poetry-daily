@@ -29,7 +29,6 @@ const S = {
   poemLoading: false,
   poemError: null,
   selectedAuthor: null,   // { name, poems }
-  selectedAuthorBio: null,
   favorites: new Set(),
   favoriteBodies: {},     // tid → body
   settings: { fontSize: 16, theme: 'system' },
@@ -198,8 +197,7 @@ function openPoem(entry) {
 }
 
 function closeAuthor() {
-  S.selectedAuthor    = null;
-  S.selectedAuthorBio = null;
+  S.selectedAuthor = null;
   render();
 }
 
@@ -216,26 +214,8 @@ function selectAuthorByName(name) {
 }
 
 function selectAuthor(author) {
-  S.selectedAuthor    = author;
-  S.selectedAuthorBio = null;
+  S.selectedAuthor = author;
   render();
-  loadAuthorBio(author);
-}
-
-async function loadAuthorBio(author) {
-  if (!author.poems.length) return;
-  try {
-    const { bio } = await apiFetch(`/api/author_bio?poemUrl=${encodeURIComponent(author.poems[0].url)}`);
-    if (S.selectedAuthor?.name === author.name) {
-      S.selectedAuthorBio = bio || '';
-      render();
-    }
-  } catch {
-    if (S.selectedAuthor?.name === author.name) {
-      S.selectedAuthorBio = '';
-      render();
-    }
-  }
 }
 
 // ── Poem loading ────────────────────────────────────────────────────────────────
@@ -447,16 +427,9 @@ function renderAuthorList() {
 // ── Author detail ───────────────────────────────────────────────────────────────
 function renderAuthorDetail() {
   const a = S.selectedAuthor;
-  const bioHtml = S.selectedAuthorBio === null
-    ? `<div class="spinner" style="margin:8px 0"></div>`
-    : S.selectedAuthorBio
-      ? `<p class="author-bio">${esc(S.selectedAuthorBio)}</p>`
-      : '';
-
   return `
     <div class="author-header">
       <h2 class="author-name">${esc(a.name)}</h2>
-      ${bioHtml}
     </div>
     <div class="section-label">Вірші (${a.poems.length})</div>
     ${a.poems.map(p => `
