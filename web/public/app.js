@@ -133,13 +133,17 @@ async function ensureData() {
   );
 }
 
+function decodeEntities(text) {
+  return text.replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n));
+}
+
 async function fetchBody(entry) {
   // 1. offline favorites cache
-  if (S.favoriteBodies[entry.tid]) return S.favoriteBodies[entry.tid];
+  if (S.favoriteBodies[entry.tid]) return decodeEntities(S.favoriteBodies[entry.tid]);
   // 2. session cache
   const sk = `sp_${entry.tid}`;
   const sc = sessionStorage.getItem(sk);
-  if (sc) return sc;
+  if (sc) return decodeEntities(sc);
   // 3. network
   const { body } = await apiFetch(`/api/poem?url=${encodeURIComponent(entry.url)}`);
   sessionStorage.setItem(sk, body);
@@ -482,10 +486,11 @@ function toggleAuthorSearch() {
 
 function updateAuthorSearch(val) {
   S.authorFilter.search = val;
-  // re-render list without scrolling away
   document.getElementById('content').innerHTML =
     S.selectedAuthor ? renderAuthorDetail() : renderAuthorList();
   renderTopBar();
+  const inp = document.querySelector('.search-input');
+  if (inp) { inp.focus(); inp.setSelectionRange(val.length, val.length); }
 }
 
 // ── Dialogs ─────────────────────────────────────────────────────────────────────
