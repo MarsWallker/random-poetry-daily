@@ -21,7 +21,7 @@ import kotlinx.coroutines.withContext
 import java.text.Collator
 import java.util.Locale
 
-enum class AppTab { TODAY, RANDOM, AUTHORS }
+enum class AppTab { TODAY, RANDOM, AUTHORS, FAVORITES }
 
 sealed class UiState {
     object Loading : UiState()
@@ -75,10 +75,30 @@ class PoemViewModel(application: Application) : AndroidViewModel(application) {
         initialValue = UserPrefs(),
     )
 
+    val favoriteIds: StateFlow<Set<Int>> = prefsRepo.favorites.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.Eagerly,
+        initialValue = emptySet(),
+    )
+
+    private val _favoriteEntries = MutableStateFlow<List<PoemEntry>>(emptyList())
+    val favoriteEntries: StateFlow<List<PoemEntry>> = _favoriteEntries
+
     init {
         loadToday()
         viewModelScope.launch(Dispatchers.IO) {
             authorYears = repository.loadAuthorYears()
+        }
+        viewModelScope.launch {
+            prefsRepo.favorites.collect { ids ->
+                val poems = withContext(Dispatchers.IO) { getPoems() }
+                val collator = Collator.getInstance(Locale("uk"))
+                _favoriteEntries.value = poems.filter { it.tid in ids }
+                    .sortedWith { a, b ->
+                        val c = collator.compare(a.author, b.author)
+                        if (c != 0) c else collator.compare(a.title, b.title)
+                    }
+            }
         }
     }
 
@@ -96,6 +116,30 @@ class PoemViewModel(application: Application) : AndroidViewModel(application) {
     fun showAuthors() {
         _tab.value = AppTab.AUTHORS
         if (_authors.value == null) loadAuthorList()
+    }
+
+    fun showFavorites() {
+        _tab.value = AppTab.FAVORITES
+    }
+
+    fun toggleFavorite(entry: PoemEntry) = viewModelScope.launch {
+        val isAdding = entry.tid !in favoriteIds.value
+        prefsRepo.toggleFavorite(entry.tid)
+        if (isAdding) {
+            val body = (_state.value as? UiState.Success)
+                ?.takeIf { it.entry.tid == entry.tid }?.body
+            if (body != null) withContext(Dispatchers.IO) { repository.cacheBody(entry.tid, body) }
+        }
+    }
+
+    private suspend fun fetchBodyWithCache(entry: PoemEntry): String {
+        val cached = withContext(Dispatchers.IO) { repository.getCachedBody(entry.tid) }
+        if (cached != null) return cached
+        return repository.fetchBody(entry.url).also { body ->
+            if (entry.tid in favoriteIds.value) {
+                withContext(Dispatchers.IO) { repository.cacheBody(entry.tid, body) }
+            }
+        }
     }
 
     companion object {
@@ -129,7 +173,7 @@ class PoemViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             _state.value = UiState.Loading
             try {
-                val body = repository.fetchBody(entry.url)
+                val body = fetchBodyWithCache(entry)
                 _state.value = UiState.Success(entry, body)
             } catch (e: Exception) {
                 _state.value = UiState.Error(e.message ?: "Unknown error")
@@ -181,7 +225,7 @@ class PoemViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 val poems = getPoems()
                 val entry = repository.selectToday(poems)
-                val body = repository.fetchBody(entry.url)
+                val body = fetchBodyWithCache(entry)
                 _state.value = UiState.Success(entry, body)
             } catch (e: Exception) {
                 _state.value = UiState.Error(e.message ?: "Unknown error")
@@ -209,7 +253,7 @@ class PoemViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
                 val entry = (if (eligible.isNotEmpty()) eligible else poems).random()
-                val body = repository.fetchBody(entry.url)
+                val body = fetchBodyWithCache(entry)
                 _state.value = UiState.Success(entry, body)
             } catch (e: Exception) {
                 _state.value = UiState.Error(e.message ?: "Unknown error")

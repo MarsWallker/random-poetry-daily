@@ -64,6 +64,15 @@ class PoemRepository(private val context: Context) {
         }
     }
 
+    private val cacheDir: java.io.File
+        get() = java.io.File(context.filesDir, "poem_cache").also { it.mkdirs() }
+
+    fun getCachedBody(tid: Int): String? =
+        java.io.File(cacheDir, "$tid.txt").takeIf { it.exists() }?.readText()
+
+    fun cacheBody(tid: Int, body: String) =
+        java.io.File(cacheDir, "$tid.txt").writeText(body)
+
     suspend fun fetchBody(url: String): String = withContext(Dispatchers.IO) {
         parsePoem(fetchHtml(url) ?: error("Empty response for $url"))
     }

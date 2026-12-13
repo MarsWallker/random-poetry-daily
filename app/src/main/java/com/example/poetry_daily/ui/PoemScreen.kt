@@ -3,6 +3,7 @@ package com.example.poetry_daily.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -13,6 +14,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
 import com.example.poetry_daily.R
@@ -26,6 +29,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -56,6 +60,8 @@ fun PoemScreen(vm: PoemViewModel = viewModel()) {
     val state by vm.state.collectAsState()
     val prefs by vm.prefs.collectAsState()
     val tab by vm.tab.collectAsState()
+    val favoriteIds by vm.favoriteIds.collectAsState()
+    val favoriteEntries by vm.favoriteEntries.collectAsState()
     val authors by vm.authors.collectAsState()
     val selectedAuthor by vm.selectedAuthor.collectAsState()
     val authorBio by vm.authorBio.collectAsState()
@@ -153,9 +159,16 @@ fun PoemScreen(vm: PoemViewModel = viewModel()) {
                     icon = { Icon(Icons.Default.Person, contentDescription = null) },
                     label = { Text("Автори") },
                 )
+                NavigationBarItem(
+                    selected = tab == AppTab.FAVORITES,
+                    onClick = vm::showFavorites,
+                    icon = { Icon(Icons.Default.Favorite, contentDescription = null) },
+                    label = { Text("Вибрані") },
+                )
             }
         },
     ) { innerPadding ->
+        val currentEntry = (state as? UiState.Success)?.entry
         when (tab) {
             AppTab.AUTHORS -> AuthorsScreen(
                 authors = authors,
@@ -173,11 +186,18 @@ fun PoemScreen(vm: PoemViewModel = viewModel()) {
                 authorYears = vm.authorYears,
                 modifier = Modifier.padding(innerPadding),
             )
+            AppTab.FAVORITES -> FavoritesScreen(
+                entries = favoriteEntries,
+                onOpenPoem = vm::showPoem,
+                modifier = Modifier.padding(innerPadding),
+            )
             else -> PoemContent(
                 state = state,
                 fontSize = prefs.fontSize,
                 onRetry = vm::retry,
                 onAuthorClick = vm::showAuthorByName,
+                isFavorited = currentEntry?.tid in favoriteIds,
+                onToggleFavorite = { currentEntry?.let { vm.toggleFavorite(it) } },
                 modifier = Modifier.padding(innerPadding),
             )
         }
@@ -219,6 +239,8 @@ private fun PoemContent(
     fontSize: Int,
     onRetry: () -> Unit,
     onAuthorClick: (String) -> Unit,
+    isFavorited: Boolean,
+    onToggleFavorite: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(
@@ -240,7 +262,24 @@ private fun PoemContent(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
             ) {
                 Spacer(Modifier.height(8.dp))
-                Text(text = state.entry.title, style = MaterialTheme.typography.headlineSmall)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = state.entry.title,
+                        style = MaterialTheme.typography.headlineSmall,
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconToggleButton(checked = isFavorited, onCheckedChange = { onToggleFavorite() }) {
+                        Icon(
+                            imageVector = if (isFavorited) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                            contentDescription = if (isFavorited) "Видалити з вибраних" else "Додати до вибраних",
+                            tint = if (isFavorited) MaterialTheme.colorScheme.primary
+                                   else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
                 Spacer(Modifier.height(4.dp))
                 Text(
                     text = state.entry.author,
