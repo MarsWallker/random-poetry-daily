@@ -72,7 +72,8 @@ function parsePoem(html) {
     .replace(/<[^>]+>/g, '')
     .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&')
     .replace(/&lt;/g, '<').replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n))
     .split('\n').map(l => l.trim()).join('\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();

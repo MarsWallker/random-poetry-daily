@@ -105,7 +105,8 @@ class PoemRepository(private val context: Context) {
             .replace(Regex("<[^>]+>"), "")
             .replace("&nbsp;", " ").replace("&amp;", "&")
             .replace("&lt;", "<").replace("&gt;", ">")
-            .replace("&quot;", "\"").replace("&#39;", "'")
+            .replace("&quot;", "\"")
+            .replace(Regex("&#(\\d+);")) { it.groupValues[1].toInt().toChar().toString() }
             .lines().map { it.trim() }.joinToString("\n")
             .replace(Regex("\n{3,}"), "\n\n")
             .trim()
