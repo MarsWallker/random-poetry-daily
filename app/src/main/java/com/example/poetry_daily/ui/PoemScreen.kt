@@ -206,7 +206,7 @@ fun PoemScreen(vm: PoemViewModel = viewModel()) {
                             context.startActivity(Intent.createChooser(Intent().apply {
                                 action = Intent.ACTION_SEND
                                 type = "text/plain"
-                                putExtra(Intent.EXTRA_TEXT, entry.url)
+                                putExtra(Intent.EXTRA_TEXT, "https://poetychne-kazyno.up.railway.app/?tid=${entry.tid}")
                             }, null))
                         }
                     },
