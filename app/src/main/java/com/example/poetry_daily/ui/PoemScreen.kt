@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
 import com.example.poetry_daily.R
@@ -46,10 +47,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import android.content.Intent
 import com.example.poetry_daily.AppTab
 import com.example.poetry_daily.PoemViewModel
 import com.example.poetry_daily.UiState
@@ -189,15 +192,27 @@ fun PoemScreen(vm: PoemViewModel = viewModel()) {
                 onOpenPoem = vm::showPoem,
                 modifier = Modifier.padding(innerPadding),
             )
-            else -> PoemContent(
-                state = state,
-                fontSize = prefs.fontSize,
-                onRetry = vm::retry,
-                onAuthorClick = vm::showAuthorByName,
-                isFavorited = currentEntry?.tid in favoriteIds,
-                onToggleFavorite = { currentEntry?.let { vm.toggleFavorite(it) } },
-                modifier = Modifier.padding(innerPadding),
-            )
+            else -> {
+                val context = LocalContext.current
+                PoemContent(
+                    state = state,
+                    fontSize = prefs.fontSize,
+                    onRetry = vm::retry,
+                    onAuthorClick = vm::showAuthorByName,
+                    isFavorited = currentEntry?.tid in favoriteIds,
+                    onToggleFavorite = { currentEntry?.let { vm.toggleFavorite(it) } },
+                    onShare = {
+                        currentEntry?.let { entry ->
+                            context.startActivity(Intent.createChooser(Intent().apply {
+                                action = Intent.ACTION_SEND
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TEXT, entry.url)
+                            }, null))
+                        }
+                    },
+                    modifier = Modifier.padding(innerPadding),
+                )
+            }
         }
     }
 
@@ -239,6 +254,7 @@ private fun PoemContent(
     onAuthorClick: (String) -> Unit,
     isFavorited: Boolean,
     onToggleFavorite: () -> Unit,
+    onShare: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(
@@ -269,6 +285,13 @@ private fun PoemContent(
                         style = MaterialTheme.typography.headlineSmall,
                         modifier = Modifier.weight(1f),
                     )
+                    IconButton(onClick = onShare) {
+                        Icon(
+                            imageVector = Icons.Default.Share,
+                            contentDescription = "Поділитися",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     IconToggleButton(checked = isFavorited, onCheckedChange = { onToggleFavorite() }) {
                         Icon(
                             imageVector = if (isFavorited) Icons.Default.Favorite else Icons.Default.FavoriteBorder,

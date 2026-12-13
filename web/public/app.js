@@ -11,6 +11,7 @@ const SVG = {
   heartOn:  icon('M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z'),
   heartOff: icon('M16.5 3c-1.74 0-3.41.81-4.5 2.09C10.91 3.81 9.24 3 7.5 3 4.42 3 2 5.42 2 8.5c0 3.78 3.4 6.86 8.55 11.54L12 21.35l1.45-1.32C18.6 15.36 22 12.28 22 8.5 22 5.42 19.58 3 16.5 3zm-4.4 15.55l-.1.1-.1-.1C7.14 14.24 4 11.39 4 8.5 4 6.5 5.5 5 7.5 5c1.54 0 3.04.99 3.57 2.36h1.87C13.46 5.99 14.96 5 16.5 5c2 0 3.5 1.5 3.5 3.5 0 2.89-3.14 5.74-7.9 10.05z'),
   search:   icon('M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z'),
+  share:    icon('M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92s2.92-1.31 2.92-2.92-1.31-2.92-2.92-2.92z'),
   settings: icon('M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.56-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z'),
   filter:   icon('M10 18h4v-2h-4v2zM3 6v2h18V6H3zM6 13h12v-2H6v2z'),
   back:     icon('M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z'),
@@ -378,6 +379,7 @@ function renderPoemTab() {
   let html = `<div class="poem-view">
     <div class="poem-title-row">
       <h1 class="poem-title">${esc(entry.title)}</h1>
+      <button class="fav-btn" onclick="copyPoemLink(${entry.tid})" title="Копіювати посилання">${SVG.share}</button>
       <button class="${hClass}" onclick="toggleFavorite(${entry.tid})" title="${isFav ? 'Видалити з вибраних' : 'Додати до вибраних'}">${heart}</button>
     </div>
     <span class="poem-author" onclick="showAuthorByName('${esc(entry.author)}')">${esc(entry.author)}</span>
@@ -590,8 +592,63 @@ function wireDialogs() {
   }
 }
 
+// ── Share / link ────────────────────────────────────────────────────────────────
+function copyPoemLink(tid) {
+  const url = `${location.origin}${location.pathname}?tid=${tid}`;
+  history.replaceState(null, '', url);
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(url).then(() => showToast('Посилання скопійовано'));
+  } else {
+    const el = document.createElement('textarea');
+    el.value = url;
+    Object.assign(el.style, { position: 'fixed', opacity: '0' });
+    document.body.appendChild(el);
+    el.select();
+    document.execCommand('copy');
+    document.body.removeChild(el);
+    showToast('Посилання скопійовано');
+  }
+}
+
+function showToast(msg) {
+  let t = document.getElementById('toast');
+  if (!t) {
+    t = document.createElement('div');
+    t.id = 'toast';
+    document.body.appendChild(t);
+  }
+  t.textContent = msg;
+  t.className = 'toast show';
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => { t.className = 'toast'; }, 2000);
+}
+
+function loadPoemByTid(tid) {
+  S.poemLoading = true; S.poemError = null; S.poemBody = null;
+  render();
+  ensureData().then(() => {
+    const entry = S.poemByTid.get(tid);
+    if (!entry) throw new Error('Вірш не знайдено');
+    S.overrideEntry = entry;
+    return fetchBody(entry);
+  }).then(body => {
+    S.poemBody    = body;
+    S.poemLoading = false;
+    render();
+  }).catch(e => {
+    S.poemError   = e.message;
+    S.poemLoading = false;
+    render();
+  });
+}
+
 // ── Init ────────────────────────────────────────────────────────────────────────
 loadPersisted();
 wireDialogs();
 render();
-loadTodayPoem();
+const _urlTid = +new URLSearchParams(location.search).get('tid');
+if (_urlTid) {
+  loadPoemByTid(_urlTid);
+} else {
+  loadTodayPoem();
+}
