@@ -134,31 +134,20 @@ dialog::backdrop { background: rgba(0,0,0,.4); }
 .nav-btn {
   flex: 1;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
   color: var(--text-secondary);
-  font-size: 11px;
   transition: color .15s;
-  padding: 4px 0;
 }
 .nav-btn.active { color: var(--primary); }
 .nav-btn.active .nav-pill { background: var(--primary-light); }
-.nav-icon {
-  font-size: 22px;
-  line-height: 1;
-  display: block;
-}
 .nav-pill {
   display: flex;
   align-items: center;
   justify-content: center;
   width: 56px;
-  height: 28px;
-  border-radius: 14px;
-  font-size: 22px;
-  line-height: 1;
+  height: 32px;
+  border-radius: 16px;
   transition: background .15s;
 }
 

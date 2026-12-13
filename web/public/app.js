@@ -1,5 +1,14 @@
 'use strict';
 
+// ── Icons ──────────────────────────────────────────────────────────────────────
+const SVG = {
+  today:     `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12L12 3l9 9v8a1 1 0 01-1 1h-5v-5h-4v5H4a1 1 0 01-1-1z"/></svg>`,
+  random:    `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/></svg>`,
+  authors:   `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4.4 3.6-8 8-8s8 3.6 8 8"/></svg>`,
+  heartOff:  `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z"/></svg>`,
+  heartOn:   `<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z"/></svg>`,
+};
+
 // ── State ──────────────────────────────────────────────────────────────────────
 const S = {
   tab: 'today',
@@ -335,15 +344,14 @@ function renderTopBar() {
 function renderBottomNav() {
   const nav  = document.getElementById('bottom-nav');
   const defs = [
-    { id: 'today',     icon: '&#127968;', label: 'Сьогодні'  },
-    { id: 'random',    icon: '&#127922;', label: 'Випадкова' },
-    { id: 'authors',   icon: '&#128100;', label: 'Автори'    },
-    { id: 'favorites', icon: '&#9829;',   label: 'Вибрані'   },
+    { id: 'today',     icon: SVG.today    },
+    { id: 'random',    icon: SVG.random   },
+    { id: 'authors',   icon: SVG.authors  },
+    { id: 'favorites', icon: SVG.heartOff },
   ];
   nav.innerHTML = defs.map(d => `
     <button class="nav-btn ${S.tab === d.id ? 'active' : ''}" onclick="switchTab('${d.id}')">
       <span class="nav-pill">${d.icon}</span>
-      <span>${d.label}</span>
     </button>`).join('');
 }
 
@@ -373,7 +381,7 @@ function renderPoemTab() {
   if (!entry || !S.poemBody) return `<div class="center-state"><div class="spinner"></div></div>`;
 
   const isFav  = S.favorites.has(entry.tid);
-  const heart  = isFav ? '&#9829;' : '&#9825;';
+  const heart  = isFav ? SVG.heartOn : SVG.heartOff;
   const hClass = isFav ? 'fav-btn active' : 'fav-btn';
 
   let html = `<div class="poem-view">
