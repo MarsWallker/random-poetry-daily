@@ -190,6 +190,7 @@ fun PoemScreen(vm: PoemViewModel = viewModel()) {
             AppTab.FAVORITES -> FavoritesScreen(
                 entries = favoriteEntries,
                 onOpenPoem = vm::showPoem,
+                onRemoveFavorite = vm::toggleFavorite,
                 modifier = Modifier.padding(innerPadding),
             )
             else -> {
