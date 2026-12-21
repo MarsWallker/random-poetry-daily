@@ -26,7 +26,9 @@ const S = {
   todayEntry: null,
   randomEntry: null,
   overrideEntry: null,    // poem opened from authors/favorites
-  poemBody: null,         // body for the currently displayed entry
+  todayBody: null,
+  randomBody: null,
+  overrideBody: null,     // body for the currently displayed entry
   poemLoading: false,
   poemError: null,
   selectedAuthor: null,   // { name, poems }
@@ -85,9 +87,17 @@ function todayString() {
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 }
 
+function seededRandom(seed) {
+  // Mulberry32 — simple 32-bit seeded PRNG
+  let t = (seed + 0x6D2B79F5) | 0;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+
 function selectToday(poems) {
   const seed = hashCode(todayString());
-  return poems[((seed % poems.length) + poems.length) % poems.length];
+  return poems[Math.floor(seededRandom(seed) * poems.length)];
 }
 
 function ukSort(arr, key) {
@@ -180,16 +190,16 @@ function switchTab(tab) {
 }
 
 function openPoem(entry) {
-  S.tab          = 'today';
+  S.tab           = 'today';
   S.overrideEntry = entry;
-  S.poemLoading  = true;
-  S.poemError    = null;
-  S.poemBody     = null;
+  S.overrideBody  = null;
+  S.poemLoading   = true;
+  S.poemError     = null;
   render();
   fetchBody(entry).then(body => {
     if (S.overrideEntry?.tid === entry.tid) {
-      S.poemBody    = body;
-      S.poemLoading = false;
+      S.overrideBody = body;
+      S.poemLoading  = false;
       render();
     }
   }).catch(e => {
@@ -225,13 +235,13 @@ function selectAuthor(author) {
 
 // ── Poem loading ────────────────────────────────────────────────────────────────
 function loadTodayPoem() {
-  S.poemLoading = true; S.poemError = null; S.poemBody = null; S.todayEntry = null;
+  S.poemLoading = true; S.poemError = null; S.todayBody = null; S.todayEntry = null;
   render();
   ensureData().then(() => {
     S.todayEntry = selectToday(S.poems);
     return fetchBody(S.todayEntry);
   }).then(body => {
-    S.poemBody    = body;
+    S.todayBody   = body;
     S.poemLoading = false;
     render();
   }).catch(e => {
@@ -242,7 +252,7 @@ function loadTodayPoem() {
 }
 
 function loadRandomPoem() {
-  S.poemLoading = true; S.poemError = null; S.poemBody = null;
+  S.poemLoading = true; S.poemError = null; S.randomBody = null;
   render();
   ensureData().then(() => {
     const { yearEnabled, yearMin, yearMax } = S.randomFilter;
@@ -254,7 +264,7 @@ function loadRandomPoem() {
     S.randomEntry = (eligible.length ? eligible : S.poems)[Math.floor(Math.random() * (eligible.length || S.poems.length))];
     return fetchBody(S.randomEntry);
   }).then(body => {
-    S.poemBody    = body;
+    S.randomBody  = body;
     S.poemLoading = false;
     render();
   }).catch(e => {
@@ -282,9 +292,10 @@ function toggleFavorite(tid) {
     S.favorites.delete(tid);
   } else {
     S.favorites.add(tid);
-    if (S.poemBody) {
-      S.favoriteBodies[tid] = S.poemBody;
-      localStorage.setItem(`fb_${tid}`, S.poemBody);
+    const body = currentBody();
+    if (body) {
+      S.favoriteBodies[tid] = body;
+      localStorage.setItem(`fb_${tid}`, body);
     }
   }
   saveFavorites();
@@ -294,6 +305,12 @@ function toggleFavorite(tid) {
 function currentEntry() {
   if (S.tab === 'today')  return S.overrideEntry || S.todayEntry;
   if (S.tab === 'random') return S.randomEntry;
+  return null;
+}
+
+function currentBody() {
+  if (S.tab === 'today')  return S.overrideEntry ? S.overrideBody : S.todayBody;
+  if (S.tab === 'random') return S.randomBody;
   return null;
 }
 
@@ -370,7 +387,8 @@ function renderPoemTab() {
   </div>`;
 
   const entry = currentEntry();
-  if (!entry || !S.poemBody) return `<div class="center-state"><div class="spinner"></div></div>`;
+  const body  = currentBody();
+  if (!entry || !body) return `<div class="center-state"><div class="spinner"></div></div>`;
 
   const isFav  = S.favorites.has(entry.tid);
   const heart  = isFav ? SVG.heartOn : SVG.heartOff;
@@ -383,7 +401,7 @@ function renderPoemTab() {
       <button class="${hClass}" onclick="toggleFavorite(${entry.tid})" title="${isFav ? 'Видалити з вибраних' : 'Додати до вибраних'}">${heart}</button>
     </div>
     <span class="poem-author" onclick="showAuthorByName('${esc(entry.author)}')">${esc(entry.author)}</span>
-    <pre class="poem-body">${esc(S.poemBody)}</pre>`;
+    <pre class="poem-body">${esc(body)}</pre>`;
 
   if (S.tab === 'random') {
     html += `<button class="poem-new-btn" onclick="loadRandomPoem()">&#127922; Нова</button>`;
@@ -624,7 +642,7 @@ function showToast(msg) {
 }
 
 function loadPoemByTid(tid) {
-  S.poemLoading = true; S.poemError = null; S.poemBody = null;
+  S.poemLoading = true; S.poemError = null; S.overrideBody = null;
   render();
   ensureData().then(() => {
     const entry = S.poemByTid.get(tid);
@@ -632,8 +650,8 @@ function loadPoemByTid(tid) {
     S.overrideEntry = entry;
     return fetchBody(entry);
   }).then(body => {
-    S.poemBody    = body;
-    S.poemLoading = false;
+    S.overrideBody = body;
+    S.poemLoading  = false;
     render();
   }).catch(e => {
     S.poemError   = e.message;
