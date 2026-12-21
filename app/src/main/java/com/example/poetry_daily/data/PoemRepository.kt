@@ -48,8 +48,7 @@ class PoemRepository(private val context: Context) {
 
     fun selectToday(poems: List<PoemEntry>): PoemEntry {
         val seed = LocalDate.now().toString().hashCode().toLong()
-        val index = ((seed % poems.size) + poems.size) % poems.size
-        return poems[index.toInt()]
+        return poems[java.util.Random(seed).nextInt(poems.size)]
     }
 
     fun loadAuthorYears(): Map<String, AuthorYears> {
