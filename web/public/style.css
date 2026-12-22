@@ -396,6 +396,37 @@ input[type="range"] {
 
 .hidden { display: none !important; }
 
+/* ── Background palette ──────────────────────────────────────────────────────── */
+.bg-palette {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.bg-swatch {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 2px solid var(--divider);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-secondary);
+  background: var(--surface);
+  flex-shrink: 0;
+  transition: border-color .15s, box-shadow .15s;
+}
+.bg-swatch:hover { border-color: var(--primary); }
+.bg-swatch.selected { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary); }
+
+.bg-photo { background: var(--surface2) !important; }
+
+/* When a custom background is active, keep dialogs and sticky headers opaque */
+body.has-custom-bg dialog { background: var(--surface); }
+body.has-custom-bg .section-header { background: var(--surface); }
+
 /* ── Toast ───────────────────────────────────────────────────────────────────── */
 .toast {
   position: fixed;

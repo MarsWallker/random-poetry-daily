@@ -210,6 +210,27 @@ class PoemViewModel(application: Application) : AndroidViewModel(application) {
     fun setFontSize(size: Int) = viewModelScope.launch { prefsRepo.setFontSize(size) }
     fun setTheme(theme: String) = viewModelScope.launch { prefsRepo.setTheme(theme) }
 
+    fun clearBackground() = viewModelScope.launch {
+        prefsRepo.setBgType("none")
+        prefsRepo.setBgColor("")
+        prefsRepo.setBgPhotoPath("")
+    }
+
+    fun setBgColor(hex: String) = viewModelScope.launch {
+        prefsRepo.setBgType("color")
+        prefsRepo.setBgColor(hex)
+    }
+
+    fun saveBackgroundPhoto(uri: android.net.Uri) = viewModelScope.launch(Dispatchers.IO) {
+        val context = getApplication<android.app.Application>()
+        val file = java.io.File(context.filesDir, "bg_photo.jpg")
+        try {
+            context.contentResolver.openInputStream(uri)?.use { it.copyTo(file.outputStream()) }
+            prefsRepo.setBgType("photo")
+            prefsRepo.setBgPhotoPath(file.absolutePath)
+        } catch (_: Exception) {}
+    }
+
     private suspend fun getPoems(): List<PoemEntry> =
         cachedPoems ?: repository.loadPoems().also { cachedPoems = it }
 

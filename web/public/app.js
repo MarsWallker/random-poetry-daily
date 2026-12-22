@@ -34,7 +34,8 @@ const S = {
   selectedAuthor: null,   // { name, poems }
   favorites: new Set(),
   favoriteBodies: {},     // tid → body
-  settings: { fontSize: 16, theme: 'system' },
+  settings: { fontSize: 16, theme: 'system', bgType: 'none', bgColor: '' },
+  bgPhoto: '',  // data URL — stored separately in localStorage due to size
   randomFilter: { yearEnabled: false, yearMin: 1621, yearMax: 1987 },
   authorFilter:  { search: '', yearEnabled: false, yearMin: 1621, yearMax: 1987 },
   showAuthorSearch: false,
@@ -52,9 +53,13 @@ function loadPersisted() {
     const s = JSON.parse(localStorage.getItem('settings') || '{}');
     S.settings.fontSize = s.fontSize || 16;
     S.settings.theme    = s.theme    || 'system';
+    S.settings.bgType   = s.bgType   || 'none';
+    S.settings.bgColor  = s.bgColor  || '';
+    S.bgPhoto = localStorage.getItem('bg_photo') || '';
   } catch {}
   applyTheme();
   applyFontSize();
+  applyBackground();
 }
 
 function saveFavorites() {
@@ -65,6 +70,102 @@ function saveSettings() {
   localStorage.setItem('settings', JSON.stringify(S.settings));
   applyTheme();
   applyFontSize();
+  applyBackground();
+}
+
+function applyBackground() {
+  const { bgType, bgColor } = S.settings;
+  const root = document.documentElement;
+  const body = document.body;
+
+  root.style.removeProperty('--bg');
+  root.style.removeProperty('--nav-bg');
+  body.style.backgroundImage = '';
+  body.style.backgroundColor = '';
+  body.classList.remove('has-custom-bg');
+
+  if (bgType === 'color' && bgColor) {
+    root.style.setProperty('--bg', bgColor);
+    root.style.setProperty('--nav-bg', bgColor);
+    body.classList.add('has-custom-bg');
+  } else if (bgType === 'photo' && S.bgPhoto) {
+    body.style.backgroundImage = `url(${S.bgPhoto})`;
+    body.style.backgroundSize = 'cover';
+    body.style.backgroundPosition = 'center';
+    body.style.backgroundAttachment = 'fixed';
+    body.classList.add('has-custom-bg');
+    const isDark = S.settings.theme === 'dark' ||
+      (S.settings.theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    root.style.setProperty('--bg',     isDark ? 'rgba(28,27,31,0.82)'   : 'rgba(255,251,254,0.82)');
+    root.style.setProperty('--nav-bg', isDark ? 'rgba(43,41,48,0.90)'   : 'rgba(255,251,254,0.90)');
+  }
+}
+
+function setBgNone() {
+  S.settings.bgType  = 'none';
+  S.settings.bgColor = '';
+  S.bgPhoto = '';
+  localStorage.removeItem('bg_photo');
+  saveSettings();
+  updateBgPaletteUI();
+}
+
+function setBgColor(el) {
+  S.settings.bgType  = 'color';
+  S.settings.bgColor = el.dataset.color;
+  S.bgPhoto = '';
+  localStorage.removeItem('bg_photo');
+  saveSettings();
+  updateBgPaletteUI();
+}
+
+function setBgPhoto(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    S.settings.bgType  = 'photo';
+    S.settings.bgColor = '';
+    S.bgPhoto = e.target.result;
+    try {
+      localStorage.setItem('bg_photo', S.bgPhoto);
+    } catch (_) {
+      showToast('Фото не збережено (завелике для кешу)');
+    }
+    saveSettings();
+    updateBgPaletteUI();
+  };
+  reader.readAsDataURL(file);
+}
+
+function updateBgPaletteUI() {
+  const { bgType, bgColor } = S.settings;
+  document.querySelectorAll('.bg-swatch').forEach(el => {
+    const type  = el.dataset.bg;
+    const color = el.dataset.color;
+    const active =
+      (type === 'none'  && bgType === 'none') ||
+      (type === 'color' && bgType === 'color' && color === bgColor) ||
+      (type === 'photo' && bgType === 'photo');
+    el.classList.toggle('selected', active);
+    // Show photo thumbnail in the photo swatch
+    if (type === 'photo') {
+      const svgIcon = el.querySelector('svg');
+      if (bgType === 'photo' && S.bgPhoto) {
+        if (svgIcon) svgIcon.style.display = 'none';
+        if (!el.querySelector('img')) {
+          const img = document.createElement('img');
+          img.style.cssText = 'width:36px;height:36px;border-radius:50%;object-fit:cover;';
+          el.prepend(img);
+        }
+        el.querySelector('img').src = S.bgPhoto;
+      } else {
+        if (svgIcon) svgIcon.style.display = '';
+        const img = el.querySelector('img');
+        if (img) img.remove();
+      }
+    }
+  });
 }
 
 function applyTheme() {
@@ -519,6 +620,7 @@ function openSettings() {
   document.getElementById('font-size-input').value   = S.settings.fontSize;
   document.getElementById('font-size-val').textContent = S.settings.fontSize;
   document.querySelectorAll('[name="theme"]').forEach(r => r.checked = r.value === S.settings.theme);
+  updateBgPaletteUI();
   d.showModal();
 }
 

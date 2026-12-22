@@ -1,6 +1,12 @@
 package com.example.poetry_daily.ui
 
+import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.BackHandler
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -18,6 +24,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.vectorResource
 import com.example.poetry_daily.R
 import androidx.compose.material.icons.filled.Home
@@ -52,10 +59,11 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import android.content.Intent
+import coil.compose.AsyncImage
 import com.example.poetry_daily.AppTab
 import com.example.poetry_daily.PoemViewModel
 import com.example.poetry_daily.UiState
+import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -78,6 +86,11 @@ fun PoemScreen(vm: PoemViewModel = viewModel()) {
     var showAuthorSearch by remember { mutableStateOf(false) }
     var showAuthorYearFilter by remember { mutableStateOf(false) }
 
+    val photoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia(),
+        onResult = { uri -> uri?.let { vm.saveBackgroundPhoto(it) } },
+    )
+
     val authorFilterActive = authorYearFilterEnabled
 
     BackHandler(enabled = tab != AppTab.TODAY) {
@@ -88,7 +101,27 @@ fun PoemScreen(vm: PoemViewModel = viewModel()) {
         }
     }
 
+    Box(modifier = Modifier.fillMaxSize()) {
+        when (prefs.bgType) {
+            "color" -> if (prefs.bgColor.isNotEmpty()) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(Color(android.graphics.Color.parseColor(prefs.bgColor)))
+                )
+            }
+            "photo" -> if (prefs.bgPhotoPath.isNotEmpty()) {
+                AsyncImage(
+                    model = File(prefs.bgPhotoPath),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+
     Scaffold(
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
                 title = {},
@@ -242,9 +275,13 @@ fun PoemScreen(vm: PoemViewModel = viewModel()) {
             prefs = prefs,
             onFontSize = { vm.setFontSize(it) },
             onTheme = { vm.setTheme(it) },
+            onBgNone = vm::clearBackground,
+            onBgColor = vm::setBgColor,
+            onBgPhoto = { photoPickerLauncher.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) },
             onDismiss = { showSettings = false },
         )
     }
+    } // close outer Box
 }
 
 @Composable
