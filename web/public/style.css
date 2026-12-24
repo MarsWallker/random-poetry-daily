@@ -28,31 +28,6 @@
   }
 }
 
-body.theme-light {
-  --bg:            #fffbfe;
-  --surface:       #f7f2fa;
-  --surface2:      #ece6f0;
-  --text:          #1c1b1f;
-  --text-secondary:#49454f;
-  --primary:       #6750a4;
-  --primary-light: #eaddff;
-  --divider:       #cac4d0;
-  --nav-bg:        #fffbfe;
-  --shadow:        0 1px 3px rgba(0,0,0,.12);
-}
-
-body.theme-dark {
-  --bg:            #1c1b1f;
-  --surface:       #2b2930;
-  --surface2:      #36343b;
-  --text:          #e6e1e5;
-  --text-secondary:#cac4d0;
-  --primary:       #d0bcff;
-  --primary-light: #4f378b;
-  --divider:       #49454f;
-  --nav-bg:        #2b2930;
-  --shadow:        0 1px 3px rgba(0,0,0,.4);
-}
 
 /* ── Reset ─────────────────────────────────────────────────────────────────── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }

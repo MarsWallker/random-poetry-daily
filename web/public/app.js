@@ -34,7 +34,7 @@ const S = {
   selectedAuthor: null,   // { name, poems }
   favorites: new Set(),
   favoriteBodies: {},     // tid → body
-  settings: { fontSize: 16, theme: 'system', bgType: 'none', bgColor: '' },
+  settings: { fontSize: 16, bgType: 'none', bgColor: '' },
   bgPhoto: '',  // data URL — stored separately in localStorage due to size
   randomFilter: { yearEnabled: false, yearMin: 1621, yearMax: 1987 },
   authorFilter:  { search: '', yearEnabled: false, yearMin: 1621, yearMax: 1987 },
@@ -52,12 +52,10 @@ function loadPersisted() {
     }
     const s = JSON.parse(localStorage.getItem('settings') || '{}');
     S.settings.fontSize = s.fontSize || 16;
-    S.settings.theme    = s.theme    || 'system';
     S.settings.bgType   = s.bgType   || 'none';
     S.settings.bgColor  = s.bgColor  || '';
     S.bgPhoto = localStorage.getItem('bg_photo') || '';
   } catch {}
-  applyTheme();
   applyFontSize();
   applyBackground();
 }
@@ -68,7 +66,6 @@ function saveFavorites() {
 
 function saveSettings() {
   localStorage.setItem('settings', JSON.stringify(S.settings));
-  applyTheme();
   applyFontSize();
   applyBackground();
 }
@@ -108,8 +105,7 @@ function applyBackground() {
     body.style.backgroundPosition = 'center';
     body.style.backgroundAttachment = 'fixed';
     body.classList.add('has-bg-photo');
-    const isDark = S.settings.theme === 'dark' ||
-      (S.settings.theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
     body.style.setProperty('--bg',     isDark ? 'rgba(28,27,31,0.82)'   : 'rgba(255,251,254,0.82)');
     body.style.setProperty('--nav-bg', isDark ? 'rgba(43,41,48,0.90)'   : 'rgba(255,251,254,0.90)');
   }
@@ -182,9 +178,6 @@ function updateBgPaletteUI() {
   });
 }
 
-function applyTheme() {
-  document.body.className = S.settings.theme === 'system' ? '' : `theme-${S.settings.theme}`;
-}
 
 function applyFontSize() {
   document.documentElement.style.setProperty('--poem-font-size', S.settings.fontSize + 'px');
@@ -633,7 +626,6 @@ function openSettings() {
   const d = document.getElementById('settings-dialog');
   document.getElementById('font-size-input').value   = S.settings.fontSize;
   document.getElementById('font-size-val').textContent = S.settings.fontSize;
-  document.querySelectorAll('[name="theme"]').forEach(r => r.checked = r.value === S.settings.theme);
   updateBgPaletteUI();
   d.showModal();
 }
@@ -699,14 +691,6 @@ function wireDialogs() {
     applyFontSize();
     saveSettings();
   });
-
-  // Theme live update
-  document.querySelectorAll('[name="theme"]').forEach(r =>
-    r.addEventListener('change', e => {
-      S.settings.theme = e.target.value;
-      saveSettings();
-    })
-  );
 
   // Show/hide year range in random filter
   document.getElementById('rf-year-enabled').addEventListener('change', e => {
