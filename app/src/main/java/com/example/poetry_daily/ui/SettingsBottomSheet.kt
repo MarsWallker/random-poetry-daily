@@ -27,10 +27,12 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -38,7 +40,6 @@ import com.example.poetry_daily.data.UserPrefs
 import java.io.File
 
 private val fontSizes = listOf(14, 16, 20, 24)
-private val themes = listOf("system" to "Системна", "light" to "Світла", "dark" to "Темна")
 
 private val bgColors = listOf(
     "#faf3e0" to "Крем",
@@ -51,18 +52,37 @@ private val bgColors = listOf(
     "#1c2333" to "Сланець",
 )
 
+private fun readableColorFor(bgHex: String): Color {
+    val color = Color(android.graphics.Color.parseColor(bgHex))
+    return if (color.luminance() > 0.179f) Color(0xFF1C1B1F) else Color(0xFFE6E1E5)
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsBottomSheet(
     prefs: UserPrefs,
     onFontSize: (Int) -> Unit,
-    onTheme: (String) -> Unit,
     onBgNone: () -> Unit,
     onBgColor: (String) -> Unit,
     onBgPhoto: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    val sheetBg: Color? = remember(prefs.bgType, prefs.bgColor) {
+        if (prefs.bgType == "color" && prefs.bgColor.isNotEmpty())
+            Color(android.graphics.Color.parseColor(prefs.bgColor))
+        else null
+    }
+    val sheetContent: Color? = remember(prefs.bgType, prefs.bgColor) {
+        if (prefs.bgType == "color" && prefs.bgColor.isNotEmpty())
+            readableColorFor(prefs.bgColor)
+        else null
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = sheetBg ?: MaterialTheme.colorScheme.surface,
+        contentColor = sheetContent ?: MaterialTheme.colorScheme.onSurface,
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -80,21 +100,6 @@ fun SettingsBottomSheet(
                         icon = {},
                     ) {
                         Text("А", fontSize = size.sp)
-                    }
-                }
-            }
-            Spacer(Modifier.height(24.dp))
-            Text("Тема", style = MaterialTheme.typography.labelLarge)
-            Spacer(Modifier.height(8.dp))
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                themes.forEachIndexed { idx, (theme, label) ->
-                    SegmentedButton(
-                        selected = prefs.theme == theme,
-                        onClick = { onTheme(theme) },
-                        shape = SegmentedButtonDefaults.itemShape(index = idx, count = themes.size),
-                        icon = {},
-                    ) {
-                        Text(label)
                     }
                 }
             }

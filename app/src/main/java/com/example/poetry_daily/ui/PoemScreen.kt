@@ -292,7 +292,6 @@ fun PoemScreen(vm: PoemViewModel = viewModel()) {
         SettingsBottomSheet(
             prefs = prefs,
             onFontSize = { vm.setFontSize(it) },
-            onTheme = { vm.setTheme(it) },
             onBgNone = vm::clearBackground,
             onBgColor = vm::setBgColor,
             onBgPhoto = { photoPickerLauncher.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) },

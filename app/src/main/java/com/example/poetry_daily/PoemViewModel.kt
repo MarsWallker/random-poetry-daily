@@ -208,7 +208,6 @@ class PoemViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setFontSize(size: Int) = viewModelScope.launch { prefsRepo.setFontSize(size) }
-    fun setTheme(theme: String) = viewModelScope.launch { prefsRepo.setTheme(theme) }
 
     fun clearBackground() = viewModelScope.launch {
         prefsRepo.setBgType("none")
