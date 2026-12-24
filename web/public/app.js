@@ -83,23 +83,24 @@ function bgLuminance(hex) {
 
 function applyBackground() {
   const { bgType, bgColor } = S.settings;
-  const root = document.documentElement;
   const body = document.body;
 
-  root.style.removeProperty('--bg');
-  root.style.removeProperty('--nav-bg');
-  root.style.removeProperty('--text');
-  root.style.removeProperty('--text-secondary');
+  // Remove inline overrides from body — theme class rules define these vars on body,
+  // so we must set/unset on body (via inline style) to win the cascade, not on :root.
+  body.style.removeProperty('--bg');
+  body.style.removeProperty('--nav-bg');
+  body.style.removeProperty('--text');
+  body.style.removeProperty('--text-secondary');
   body.style.backgroundImage = '';
   body.style.backgroundColor = '';
   body.classList.remove('has-custom-bg');
 
   if (bgType === 'color' && bgColor) {
     const light = bgLuminance(bgColor) > 0.179;
-    root.style.setProperty('--bg', bgColor);
-    root.style.setProperty('--nav-bg', bgColor);
-    root.style.setProperty('--text',           light ? '#1c1b1f' : '#e6e1e5');
-    root.style.setProperty('--text-secondary', light ? '#49454f' : '#cac4d0');
+    body.style.setProperty('--bg', bgColor);
+    body.style.setProperty('--nav-bg', bgColor);
+    body.style.setProperty('--text',           light ? '#1c1b1f' : '#e6e1e5');
+    body.style.setProperty('--text-secondary', light ? '#49454f' : '#cac4d0');
     body.classList.add('has-custom-bg');
   } else if (bgType === 'photo' && S.bgPhoto) {
     body.style.backgroundImage = `url(${S.bgPhoto})`;
@@ -109,8 +110,8 @@ function applyBackground() {
     body.classList.add('has-custom-bg');
     const isDark = S.settings.theme === 'dark' ||
       (S.settings.theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
-    root.style.setProperty('--bg',     isDark ? 'rgba(28,27,31,0.82)'   : 'rgba(255,251,254,0.82)');
-    root.style.setProperty('--nav-bg', isDark ? 'rgba(43,41,48,0.90)'   : 'rgba(255,251,254,0.90)');
+    body.style.setProperty('--bg',     isDark ? 'rgba(28,27,31,0.82)'   : 'rgba(255,251,254,0.82)');
+    body.style.setProperty('--nav-bg', isDark ? 'rgba(43,41,48,0.90)'   : 'rgba(255,251,254,0.90)');
   }
 }
 
