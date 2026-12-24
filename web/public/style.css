@@ -423,9 +423,13 @@ input[type="range"] {
 
 .bg-photo { background: var(--surface2) !important; }
 
-/* When a custom background is active, keep dialogs and sticky headers opaque */
-body.has-custom-bg dialog { background: var(--surface); }
-body.has-custom-bg .section-header { background: var(--surface); }
+/* Photo bg: keep dialogs and sticky headers opaque (surface color) */
+body.has-bg-photo dialog,
+body.has-bg-photo .section-header { background: var(--surface); }
+
+/* Color bg: dialogs and sticky headers match the custom background */
+body.has-bg-color dialog,
+body.has-bg-color .section-header { background: var(--bg); }
 
 /* ── Toast ───────────────────────────────────────────────────────────────────── */
 .toast {

@@ -93,7 +93,7 @@ function applyBackground() {
   body.style.removeProperty('--text-secondary');
   body.style.backgroundImage = '';
   body.style.backgroundColor = '';
-  body.classList.remove('has-custom-bg');
+  body.classList.remove('has-bg-color', 'has-bg-photo');
 
   if (bgType === 'color' && bgColor) {
     const light = bgLuminance(bgColor) > 0.179;
@@ -101,13 +101,13 @@ function applyBackground() {
     body.style.setProperty('--nav-bg', bgColor);
     body.style.setProperty('--text',           light ? '#1c1b1f' : '#e6e1e5');
     body.style.setProperty('--text-secondary', light ? '#49454f' : '#cac4d0');
-    body.classList.add('has-custom-bg');
+    body.classList.add('has-bg-color');
   } else if (bgType === 'photo' && S.bgPhoto) {
     body.style.backgroundImage = `url(${S.bgPhoto})`;
     body.style.backgroundSize = 'cover';
     body.style.backgroundPosition = 'center';
     body.style.backgroundAttachment = 'fixed';
-    body.classList.add('has-custom-bg');
+    body.classList.add('has-bg-photo');
     const isDark = S.settings.theme === 'dark' ||
       (S.settings.theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
     body.style.setProperty('--bg',     isDark ? 'rgba(28,27,31,0.82)'   : 'rgba(255,251,254,0.82)');
