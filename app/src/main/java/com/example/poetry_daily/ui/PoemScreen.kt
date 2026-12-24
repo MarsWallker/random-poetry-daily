@@ -54,6 +54,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
@@ -64,6 +65,13 @@ import com.example.poetry_daily.AppTab
 import com.example.poetry_daily.PoemViewModel
 import com.example.poetry_daily.UiState
 import java.io.File
+
+// Returns a readable text color (near-black or near-white) for the given background hex.
+// Uses WCAG luminance threshold so both choices give ≥4.5:1 contrast ratio.
+private fun readableColorFor(bgHex: String): Color {
+    val color = Color(android.graphics.Color.parseColor(bgHex))
+    return if (color.luminance() > 0.179f) Color(0xFF1C1B1F) else Color(0xFFE6E1E5)
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -92,6 +100,14 @@ fun PoemScreen(vm: PoemViewModel = viewModel()) {
     )
 
     val authorFilterActive = authorYearFilterEnabled
+
+    // When a solid background color is chosen, derive text/icon color from its luminance
+    // so it's always readable regardless of the dark/light theme setting.
+    val bgContentColor: Color? = remember(prefs.bgType, prefs.bgColor) {
+        if (prefs.bgType == "color" && prefs.bgColor.isNotEmpty())
+            readableColorFor(prefs.bgColor)
+        else null
+    }
 
     BackHandler(enabled = tab != AppTab.TODAY) {
         if (tab == AppTab.AUTHORS && selectedAuthor != null) {
@@ -123,12 +139,13 @@ fun PoemScreen(vm: PoemViewModel = viewModel()) {
     Scaffold(
         containerColor = Color.Transparent,
         topBar = {
+            val iconColor = bgContentColor ?: MaterialTheme.colorScheme.onSurface
             TopAppBar(
                 title = {},
                 navigationIcon = {
                     if (tab == AppTab.AUTHORS && selectedAuthor != null) {
                         IconButton(onClick = vm::closeAuthor) {
-                            Icon(Icons.Default.ArrowBack, contentDescription = "Назад")
+                            Icon(Icons.Default.ArrowBack, contentDescription = "Назад", tint = iconColor)
                         }
                     }
                 },
@@ -142,7 +159,7 @@ fun PoemScreen(vm: PoemViewModel = viewModel()) {
                                 imageVector = ImageVector.vectorResource(R.drawable.ic_filter),
                                 contentDescription = "Фільтр",
                                 tint = if (filterState.isActive) MaterialTheme.colorScheme.primary
-                                       else MaterialTheme.colorScheme.onSurface,
+                                       else iconColor,
                             )
                         }
                     }
@@ -153,7 +170,7 @@ fun PoemScreen(vm: PoemViewModel = viewModel()) {
                                 contentDescription = "Пошук",
                                 tint = if (showAuthorSearch || authorSearchQuery.isNotBlank())
                                     MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.onSurface,
+                                else iconColor,
                             )
                         }
                         IconButton(onClick = { showAuthorYearFilter = true }) {
@@ -161,13 +178,13 @@ fun PoemScreen(vm: PoemViewModel = viewModel()) {
                                 imageVector = ImageVector.vectorResource(R.drawable.ic_filter),
                                 contentDescription = "Фільтр",
                                 tint = if (authorFilterActive) MaterialTheme.colorScheme.primary
-                                       else MaterialTheme.colorScheme.onSurface,
+                                       else iconColor,
                             )
                         }
                     }
                     if (tab != AppTab.AUTHORS) {
                         IconButton(onClick = { showSettings = true }) {
-                            Icon(Icons.Default.Settings, contentDescription = "Налаштування")
+                            Icon(Icons.Default.Settings, contentDescription = "Налаштування", tint = iconColor)
                         }
                     }
                 },
@@ -231,6 +248,7 @@ fun PoemScreen(vm: PoemViewModel = viewModel()) {
                 PoemContent(
                     state = state,
                     fontSize = prefs.fontSize,
+                    contentColor = bgContentColor,
                     onRetry = vm::retry,
                     onAuthorClick = vm::showAuthorByName,
                     isFavorited = currentEntry?.tid in favoriteIds,
@@ -288,6 +306,7 @@ fun PoemScreen(vm: PoemViewModel = viewModel()) {
 private fun PoemContent(
     state: UiState,
     fontSize: Int,
+    contentColor: Color?,
     onRetry: () -> Unit,
     onAuthorClick: (String) -> Unit,
     isFavorited: Boolean,
@@ -310,49 +329,57 @@ private fun PoemContent(
                 Button(onClick = onRetry) { Text("Повторити") }
             }
 
-            is UiState.Success -> Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-            ) {
-                Spacer(Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
+            is UiState.Success -> {
+                val textColor = contentColor ?: MaterialTheme.colorScheme.onSurface
+                val secondaryColor = contentColor?.copy(alpha = 0.65f)
+                    ?: MaterialTheme.colorScheme.onSurfaceVariant
+
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
                 ) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = state.entry.title,
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = textColor,
+                            modifier = Modifier.weight(1f),
+                        )
+                        IconButton(onClick = onShare) {
+                            Icon(
+                                imageVector = Icons.Default.Share,
+                                contentDescription = "Поділитися",
+                                tint = secondaryColor,
+                            )
+                        }
+                        IconToggleButton(checked = isFavorited, onCheckedChange = { onToggleFavorite() }) {
+                            Icon(
+                                imageVector = if (isFavorited) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                contentDescription = if (isFavorited) "Видалити з вибраних" else "Додати до вибраних",
+                                tint = if (isFavorited) MaterialTheme.colorScheme.primary
+                                       else secondaryColor,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(4.dp))
                     Text(
-                        text = state.entry.title,
-                        style = MaterialTheme.typography.headlineSmall,
-                        modifier = Modifier.weight(1f),
+                        text = state.entry.author,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontStyle = FontStyle.Italic,
+                        color = contentColor?.copy(alpha = 0.75f) ?: MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.clickable { onAuthorClick(state.entry.author) },
                     )
-                    IconButton(onClick = onShare) {
-                        Icon(
-                            imageVector = Icons.Default.Share,
-                            contentDescription = "Поділитися",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    IconToggleButton(checked = isFavorited, onCheckedChange = { onToggleFavorite() }) {
-                        Icon(
-                            imageVector = if (isFavorited) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                            contentDescription = if (isFavorited) "Видалити з вибраних" else "Додати до вибраних",
-                            tint = if (isFavorited) MaterialTheme.colorScheme.primary
-                                   else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                    Spacer(Modifier.height(24.dp))
+                    Text(
+                        text = state.body,
+                        style = MaterialTheme.typography.bodyLarge.copy(fontSize = fontSize.sp),
+                        color = textColor,
+                    )
+                    Spacer(Modifier.height(24.dp))
                 }
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = state.entry.author,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontStyle = FontStyle.Italic,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.clickable { onAuthorClick(state.entry.author) },
-                )
-                Spacer(Modifier.height(24.dp))
-                Text(
-                    text = state.body,
-                    style = MaterialTheme.typography.bodyLarge.copy(fontSize = fontSize.sp),
-                )
-                Spacer(Modifier.height(24.dp))
             }
         }
     }

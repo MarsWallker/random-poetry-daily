@@ -73,6 +73,14 @@ function saveSettings() {
   applyBackground();
 }
 
+function bgLuminance(hex) {
+  const r = parseInt(hex.slice(1, 3), 16) / 255;
+  const g = parseInt(hex.slice(3, 5), 16) / 255;
+  const b = parseInt(hex.slice(5, 7), 16) / 255;
+  const lin = v => v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
+
 function applyBackground() {
   const { bgType, bgColor } = S.settings;
   const root = document.documentElement;
@@ -80,13 +88,18 @@ function applyBackground() {
 
   root.style.removeProperty('--bg');
   root.style.removeProperty('--nav-bg');
+  root.style.removeProperty('--text');
+  root.style.removeProperty('--text-secondary');
   body.style.backgroundImage = '';
   body.style.backgroundColor = '';
   body.classList.remove('has-custom-bg');
 
   if (bgType === 'color' && bgColor) {
+    const light = bgLuminance(bgColor) > 0.179;
     root.style.setProperty('--bg', bgColor);
     root.style.setProperty('--nav-bg', bgColor);
+    root.style.setProperty('--text',           light ? '#1c1b1f' : '#e6e1e5');
+    root.style.setProperty('--text-secondary', light ? '#49454f' : '#cac4d0');
     body.classList.add('has-custom-bg');
   } else if (bgType === 'photo' && S.bgPhoto) {
     body.style.backgroundImage = `url(${S.bgPhoto})`;
